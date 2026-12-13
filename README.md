@@ -6,10 +6,11 @@ Appli web statique (HTML + JS) + base **Supabase** (Postgres, comptes, temps ré
 
 ## Tester en local (Docker + Node.js)
 ```bash
-npm install
-npm run local:start   # Supabase local + schema.sql + données de test
-npm run local:app     # http://localhost:3000  — comptes admin@test.local / sophie@test.local, mot de passe test1234, code club TESTCLUB
-npm run local:test    # vérification automatique des droits, du code club et du temps réel
+make install   # npm install
+make start     # npm run local:start — Supabase local + schema.sql + données de test
+make app       # npm run local:app   — http://localhost:3000 ; comptes admin@test.local / sophie@test.local, mot de passe test1234, code club TESTCLUB
+make test      # npm run local:test  — vérification automatique des droits, du code club et du temps réel
+make           # liste de toutes les actions (reset, stop, build, docker-run…)
 ```
 Détails et dépannage : [guide, section 1](docs/GUIDE.md#1-tester-lappli-sur-votre-ordinateur).
 

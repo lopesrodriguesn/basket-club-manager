@@ -1,0 +1,11 @@
+# Seuls index.html, app.js, build.mjs et scripts/serve.mjs entrent dans l'image.
+.env
+.env.*
+node_modules
+dist
+supabase
+.git
+.github
+docs
+sql
+Makefile

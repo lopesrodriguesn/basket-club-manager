@@ -29,22 +29,23 @@ Rien n'est envoyé sur Internet, vous pouvez tout casser sans risque.
 | **Docker Desktop** | fait tourner Supabase en local | docker.com → Docker Desktop (Windows : accepter WSL 2) |
 | **Node.js 20 ou plus** (version LTS) | lance les commandes du projet | nodejs.org |
 | **Git** | récupère le code | git-scm.com (ou GitHub Desktop) |
+| **make** (facultatif) | raccourcis `make start`, `make test`… | déjà présent sur Mac (outils Xcode) et Linux ; Windows : utilisez Git Bash ou WSL, ou les commandes `npm run …` |
 
 Prévoir environ 4 Go de disque pour Docker et 2 Go de mémoire libre.
 
 ### Lancer (première fois)
 
-Ouvrez un terminal (Windows : *PowerShell*), puis :
+Ouvrez un terminal (Windows : *PowerShell* ou *Git Bash*), puis :
 
 ```bash
 git clone https://github.com/lopesrodriguesn/basket-club-manager.git
 cd basket-club-manager
-npm install              # installe l'outil Supabase (une fois)
-npm run local:start      # démarre Supabase local + charge schema.sql et les données de test
-npm run local:app        # construit et sert l'appli
+make install    # ou : npm install         (une fois)
+make start      # ou : npm run local:start  démarre Supabase local + schema.sql + données de test
+make app        # ou : npm run local:app    construit et sert l'appli
 ```
 
-La première fois, `local:start` télécharge les images Docker (quelques minutes).
+La première fois, `make start` télécharge l'outil Supabase et les images Docker (quelques minutes).
 Ouvrez ensuite **http://localhost:3000**.
 
 ### Comptes de test
@@ -71,25 +72,50 @@ comptes différents, inscrivez-vous dans l'une, l'autre se met à jour toute seu
 
 ### Commandes
 
-| Commande | Effet |
-|---|---|
-| `npm run local:start` | démarre Supabase local (les données sont conservées d'une fois à l'autre) |
-| `npm run local:app` | reconstruit `dist/` avec la config locale et sert l'appli sur http://localhost:3000 (Ctrl+C pour arrêter) |
-| `npm run local:test` | vérifie automatiquement la base : code club, droits, places, temps réel (« Tout est bon ✓ » attendu) |
-| `npm run local:reset` | **efface la base locale** et recharge `schema.sql` + les données de test |
-| `npm run local:stop` | arrête Supabase local (libère la mémoire) |
+`make` seul affiche la liste. Chaque commande a son équivalent `npm run …` si vous n'avez pas `make`.
 
-Après une modification de `schema.sql`, lancez `npm run local:reset` pour l'appliquer.
+| make | npm | Effet |
+|---|---|---|
+| `make install` | `npm install` | installe les dépendances (une fois) |
+| `make start` | `npm run local:start` | démarre Supabase local (les données sont conservées d'une fois à l'autre) et écrit `.env.local` |
+| `make app` | `npm run local:app` | reconstruit l'appli avec la config locale et la sert sur http://localhost:3000 (Ctrl+C pour arrêter) |
+| `make test` | `npm run local:test` | vérifie automatiquement la base : code club, droits, places, temps réel (« Tout est bon ✓ » attendu) |
+| `make reset` | `npm run local:reset` | **efface la base locale** et recharge `schema.sql` + les données de test |
+| `make stop` | `npm run local:stop` | arrête Supabase local (libère la mémoire) |
+| `make restart` | | arrête puis redémarre Supabase local |
+| `make status` | `npm run supabase -- status` | adresses et clés de la pile locale |
+| `make studio` | | rappelle les adresses de Studio et de la boîte mail de test |
+| `make logs` | | journaux de la base locale (Ctrl+C pour quitter) |
+| `make build` | `npm run build` | construit `dist/` pour la mise en ligne, à partir de `.env` |
+| `make docker-run` | | sert l'appli dans un conteneur Docker (voir ci-dessous) |
+| `make clean` | | supprime `dist/` et `.env.local` (pas la base) |
+
+### Servir l'appli avec Docker (facultatif)
+
+Le `Dockerfile` emballe la page web dans une petite image. Il ne contient pas Supabase, qui tourne à part (`make start`).
+La configuration est lue au démarrage du conteneur : la même image sert pour la base locale ou la base en ligne.
+
+```bash
+make docker-run        # construit l'image et sert l'appli sur http://localhost:3000 avec .env.local
+make docker-run-prod   # idem avec .env (base en ligne), pour tester la config de production
+```
+
+Sans make : `docker build -t benevoles-club .` puis `docker run --rm -p 3000:3000 --env-file .env.local benevoles-club`.
+Ctrl+C arrête le conteneur. Pour la mise en ligne, l'hébergement gratuit de la section 2 reste le plus simple :
+l'image sert surtout à tester, ou à héberger l'appli sur un serveur du club si vous en avez un.
+
+Après une modification de `schema.sql`, lancez `make reset` pour l'appliquer.
 `schema.sql` est le seul fichier à modifier : la copie dans `supabase/migrations/` est régénérée par les commandes ci-dessus.
 
-Après une modification de `app.js` ou `index.html`, relancez `npm run local:app` puis rechargez la page.
+Après une modification de `app.js` ou `index.html`, relancez `make app` (ou `make docker-run`) puis rechargez la page.
 
 ### Si ça ne démarre pas
 
 - *« Cannot connect to the Docker daemon »* : Docker Desktop n'est pas lancé. Ouvrez-le, attendez qu'il soit prêt, relancez.
 - *« port is already allocated »* : un autre Supabase local tourne déjà. `npx -y supabase@3 stop --all`, puis relancez.
-- *Le port 3000 est pris* : `node scripts/serve.mjs 3001` puis http://localhost:3001.
-- *L'appli affiche « Renseignez config.js »* : relancez `npm run local:app` (il régénère la configuration).
+- *Le port 3000 est pris* : `make app PORT=3001` (ou `make docker-run PORT=3001`) puis http://localhost:3001.
+- *L'appli affiche « Renseignez config.js »* : relancez `make app` (il régénère la configuration).
+- *`make` : commande introuvable* (Windows) : utilisez les commandes `npm run …` du tableau.
 
 ---
 
@@ -248,7 +274,7 @@ Les parents qui avaient déjà un profil restent membres sans saisir de code. Le
 Le script est tout-ou-rien : s'il échoue (par exemple lancé deux fois), il n'a rien modifié.
 
 Ce script a été vérifié sur une base locale : ancien schéma + données + script donne exactement la même structure
-que le nouveau `schema.sql`, et `npm run local:test` passe ensuite.
+que le nouveau `schema.sql`, et `make test` passe ensuite.
 
 ---
 
@@ -272,7 +298,7 @@ Pour une copie complète de la base : `npx -y supabase@3 db dump --db-url "<cha�
 - La clé publique est faite pour être dans la page ; la protection vient des règles de la base (Row Level Security).
 - Un parent ne peut créer ou annuler que **ses** inscriptions et gérer **ses** enfants ; seuls les admins modifient équipes et matchs.
 - Ne mettez jamais la clé *secret* / *service_role* dans `.env`, chez l'hébergeur ou dans GitHub.
-- `npm run local:test` vérifie ces règles sur la base locale après toute modification de `schema.sql`.
+- `make test` vérifie ces règles sur la base locale après toute modification de `schema.sql`.
 
 ### Problèmes fréquents en ligne
 

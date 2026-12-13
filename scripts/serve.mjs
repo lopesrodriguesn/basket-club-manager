@@ -14,3 +14,4 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': types[extname(p)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
   } catch { res.writeHead(404).end('Introuvable'); }
 }).listen(port, () => console.log(`Appli locale : http://localhost:${port}  (Ctrl+C pour arrêter)`));
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0)); // Ctrl+C / docker stop, y compris dans un conteneur
