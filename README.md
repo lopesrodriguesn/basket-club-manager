@@ -1,1 +1,28 @@
-# basket-club-manager
+# Bénévoles du club – table de marque & buvette
+
+Appli web statique (HTML + JS) + base **Supabase** (Postgres, comptes, temps réel). Tout en offre gratuite, sans carte bancaire.
+
+## Mise en place (~15 min)
+1. **Supabase** (supabase.com) → New project (région Zurich/Frankfurt).
+2. *SQL Editor* → coller `schema.sql` → Run.
+3. *Authentication → Providers → Email* : laisser activé. Pour que les parents n'aient pas à confirmer un e-mail
+   (l'envoi gratuit Supabase est limité à ~2 e-mails/heure), décocher **Confirm email**.
+4. *Project Settings → API* : copier **Project URL** et la clé **anon public**.
+   En local : `cp .env.example .env`, remplir, puis `node build.mjs` et servir `dist/` (ex. `npx serve dist`).
+5. **Hébergement** gratuit (Cloudflare Pages ou Netlify) branché sur ce dépôt : build command `node build.mjs`, output `dist`,
+   variables d'environnement `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CLUB_NAME`. Chaque club forke le dépôt avec son propre projet Supabase.
+6. Ouvrir l'URL, créer votre compte, puis vous nommer admin (SQL Editor) :
+   ```sql
+   update profiles set is_admin = true
+   where id = (select id from auth.users where email = 'vous@exemple.ch');
+   ```
+   (Il faut d'abord avoir enregistré votre profil dans l'appli : au premier démarrage il n'y a pas encore d'équipe, le prénom suffit.) Répéter pour chaque admin.
+7. Onglet **Admin** : équipes, matchs (manuel ou import FFBB collé), puis partagez l'URL dans les groupes WhatsApp.
+
+## Sécurité
+Row Level Security : les parents ne peuvent que créer/annuler **leurs** inscriptions et gérer **leurs** enfants ; seuls les admins modifient équipes/matchs.
+Un trigger SQL empêche de dépasser le nombre de places, même si deux parents cliquent en même temps.
+La clé `anon` est publique par conception (elle finit dans le navigateur) ; la protection vient des règles RLS. Ne jamais mettre la clé `service_role` dans `.env` ni chez l'hébergeur.
+
+## Limites du gratuit
+Supabase Free : 500 Mo de base, projet mis en pause après 7 jours sans activité (réveil en un clic) – largement suffisant pour un club.
