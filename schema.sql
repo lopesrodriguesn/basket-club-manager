@@ -35,6 +35,27 @@ create table signups (
   unique (match_id, role, parent_id)
 );
 
+-- Code club : sans lui, un compte ne voit que la liste des équipes
+create table club_settings (
+  id boolean primary key default true check (id),
+  join_code text not null check (length(join_code) >= 8)
+);
+insert into club_settings (join_code) values (upper(left(replace(gen_random_uuid()::text, '-', ''), 8)));
+
+-- Membre du club = a un profil, qu'on ne peut créer qu'avec le code
+create function is_member() returns boolean language sql stable security definer set search_path = public
+as $$ select exists (select 1 from profiles where id = auth.uid()) $$;
+
+create function join_club(p_code text, p_name text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from club_settings where upper(join_code) = upper(trim(p_code))) then
+    raise exception 'code invalide';
+  end if;
+  insert into profiles (id, parent_name) values (auth.uid(), trim(p_name)) on conflict (id) do nothing;
+end $$;
+revoke execute on function join_club(text, text) from public, anon;
+grant execute on function join_club(text, text) to authenticated;
+
 -- Admin ?
 create function is_admin() returns boolean language sql stable security definer set search_path = public
 as $$ select coalesce((select is_admin from profiles where id = auth.uid()), false) $$;
@@ -57,27 +78,29 @@ alter table teams enable row level security;
 alter table children enable row level security;
 alter table matches enable row level security;
 alter table signups enable row level security;
+alter table club_settings enable row level security;
+
+create policy "admin lire code" on club_settings for select to authenticated using (is_admin());
+create policy "admin changer code" on club_settings for update to authenticated using (is_admin()) with check (is_admin());
 
 revoke all on profiles from authenticated;
 grant select on profiles to authenticated;
-grant insert (id, parent_name) on profiles to authenticated;
 grant update (parent_name) on profiles to authenticated;
 
-create policy "lire profils" on profiles for select to authenticated using (true);
-create policy "créer mon profil" on profiles for insert to authenticated with check (id = auth.uid());
+create policy "lire profils" on profiles for select to authenticated using (is_member());
 create policy "modifier mon profil" on profiles for update to authenticated using (id = auth.uid());
 
 create policy "lire équipes" on teams for select to authenticated using (true);
 create policy "admin équipes" on teams for all to authenticated using (is_admin()) with check (is_admin());
 
-create policy "lire enfants" on children for select to authenticated using (true);
+create policy "lire enfants" on children for select to authenticated using (is_member());
 create policy "mes enfants" on children for all to authenticated
   using (parent_id = auth.uid()) with check (parent_id = auth.uid());
 
-create policy "lire matchs" on matches for select to authenticated using (true);
+create policy "lire matchs" on matches for select to authenticated using (is_member());
 create policy "admin matchs" on matches for all to authenticated using (is_admin()) with check (is_admin());
 
-create policy "lire inscriptions" on signups for select to authenticated using (true);
+create policy "lire inscriptions" on signups for select to authenticated using (is_member());
 create policy "m'inscrire" on signups for insert to authenticated
   with check (parent_id = auth.uid() and exists (select 1 from children c where c.id = child_id and c.parent_id = auth.uid()));
 create policy "annuler la mienne" on signups for delete to authenticated using (parent_id = auth.uid() or is_admin());

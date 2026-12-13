@@ -1,0 +1,19 @@
+{
+  "name": "basket-club-manager",
+  "private": true,
+  "description": "Inscription des bénévoles (table de marque, buvette) – appli statique + Supabase",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "local:start": "node scripts/sync-schema.mjs && npx -y supabase@3 start && node scripts/local-env.mjs",
+    "local:reset": "node scripts/sync-schema.mjs && npx -y supabase@3 db reset",
+    "local:stop": "npx -y supabase@3 stop",
+    "local:env": "node scripts/local-env.mjs",
+    "local:app": "node build.mjs .env.local && node scripts/serve.mjs",
+    "local:test": "node scripts/smoke-test.mjs",
+    "supabase": "npx -y supabase@3"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
