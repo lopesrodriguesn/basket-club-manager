@@ -1,6 +1,6 @@
 const ROLES = [{k:'table', label:'Table de marque', icon:'📋'}, {k:'bar', label:'Buvette / bar', icon:'🥤'}];
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
-const S = {teams:[], matches:[], signups:[], me:null, kids:[], uid:null, admin:false, tab:'matches', filter:null};
+const S = {teams:[], matches:[], signups:[], me:null, kids:[], uid:null, admin:false, code:null, tab:'matches', filter:null};
 const $ = s => document.querySelector(s);
 const today = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const fmtDate = d => new Date(d+'T12:00').toLocaleDateString('fr-CH',{weekday:'short',day:'numeric',month:'short'});
@@ -38,15 +38,16 @@ const check = (res, msg) => { if(res.error){ console.error(res.error); banner(ms
 
 /* ---------- données ---------- */
 async function load(){
-  const [t,m,s,p,c] = await Promise.all([
+  const [t,m,s,p,c,k] = await Promise.all([
     sb.from('teams').select('*'),
     sb.from('matches').select('*').gte('match_date', today()),
     sb.from('signups').select('id,match_id,role,parent_id,child_id,profiles(parent_name),children(name,team_id)'),
     sb.from('profiles').select('*').eq('id',S.uid).maybeSingle(),
-    sb.from('children').select('*').eq('parent_id',S.uid)
+    sb.from('children').select('*').eq('parent_id',S.uid),
+    sb.from('club_settings').select('join_code').maybeSingle() // visible des seuls admins
   ]);
-  for(const r of [t,m,s,p,c]) if(r.error){ banner('Erreur de lecture : '+r.error.message); return; }
-  S.teams=t.data; S.matches=m.data; S.signups=s.data; S.me=p.data; S.kids=c.data; S.admin=!!(p.data&&p.data.is_admin);
+  for(const r of [t,m,s,p,c,k]) if(r.error){ banner('Erreur de lecture : '+r.error.message); return; }
+  S.teams=t.data; S.matches=m.data; S.signups=s.data; S.me=p.data; S.kids=c.data; S.admin=!!(p.data&&p.data.is_admin); S.code=k.data?k.data.join_code:null;
   if(!S.filter) S.filter = S.kids.length ? 'mine' : 'all';
   render();
 }
@@ -57,6 +58,7 @@ function openProfile(after){
   const kids = S.kids.length ? S.kids.map(c=>({...c})) : [{name:'', team_id:''}];
   modal(close=>{
     const parent = h('input',{value:S.me?S.me.parent_name:'', placeholder:'Ex. Sophie'});
+    const code = S.me ? null : h('input',{placeholder:'Reçu dans votre groupe WhatsApp', autocapitalize:'characters', autocomplete:'off'});
     const list = h('div');
     const draw = () => list.replaceChildren(...kids.map((k,i)=>{
       const n = h('input',{value:k.name, placeholder:'Prénom de l\'enfant', oninput:e=>k.name=e.target.value});
@@ -71,6 +73,7 @@ function openProfile(after){
       h('h2',null,'Mon profil'),
       h('div',{class:'sub'},'Une seule fois : votre prénom et vos enfants avec leur équipe. Sans enfant au club (admin), le prénom suffit.'),
       h('label',null,'Votre prénom (parent)'), parent,
+      code ? h('label',null,'Code club') : null, code,
       h('label',null,'Enfant(s)'), list,
       h('button',{class:'btn sec sm mt',onclick:()=>{kids.push({name:'',team_id:''});draw();}},'+ Ajouter un enfant'),
       err,
@@ -79,10 +82,11 @@ function openProfile(after){
           const ch = kids.filter(k=>k.name.trim()||k.team_id);
           if(!parent.value.trim()||ch.some(k=>!k.name.trim()||!k.team_id)){ err.textContent='Indiquez votre prénom, et pour chaque enfant son prénom et son équipe.'; return; }
           const name = parent.value.trim();
+          if(!S.me && !code.value.trim()){ err.textContent='Indiquez le code club.'; return; }
           // pas d'upsert : il exige le droit de modifier la colonne id, que schema.sql n'accorde pas
           let r = S.me ? await sb.from('profiles').update({parent_name:name}).eq('id',S.uid)
-                       : await sb.from('profiles').insert({id:S.uid, parent_name:name});
-          if(r.error){ err.textContent=r.error.message; return; }
+                       : await sb.rpc('join_club',{p_code:code.value, p_name:name});
+          if(r.error){ err.textContent=/code invalide/.test(r.error.message) ? 'Code club incorrect. Demandez-le à votre club.' : r.error.message; return; }
           S.me = {...S.me, id:S.uid, parent_name:name};
           const keep = new Set(ch.filter(k=>k.id).map(k=>k.id));
           for(const old of S.kids) if(!keep.has(old.id)){ r = await sb.from('children').delete().eq('id',old.id); if(r.error){ err.textContent=r.error.message; return; } }
@@ -134,14 +138,16 @@ function matchCard(m){
     }));
 }
 function viewMatches(el){
+  if(!S.me){ el.append(h('div',{class:'card'}, h('b',null,'Bienvenue 👋'), h('div',{class:'sub'},'Créez votre profil avec le code club (reçu dans votre groupe WhatsApp) pour voir les matchs.'),
+    h('button',{class:'btn mt',onclick:()=>openProfile()},'Créer mon profil'))); return; }
   const chips = h('div',{class:'chips'});
   const opts = [['all','Toutes les équipes']]; if(S.kids.length) opts.unshift(['mine','Mes enfants']);
   sortTeams().forEach(t=>opts.push([t.id,t.name]));
   if(S.filter==='mine' && !S.kids.length) S.filter='all';
   opts.forEach(([k,l])=>chips.append(h('button',{class:'chip'+(S.filter===k?' on':''),onclick:()=>{S.filter=k;render();}},l)));
   el.append(chips);
-  if(!S.kids.length) el.append(h('div',{class:'card'}, h('b',null,'Bienvenue 👋'), h('div',{class:'sub'}, S.me?'Ajoutez votre enfant pour vous inscrire aux matchs.':'Créez votre profil (30 secondes) pour vous inscrire.'),
-    h('button',{class:'btn mt',onclick:()=>openProfile()}, S.me?'Ajouter mon enfant':'Créer mon profil')));
+  if(!S.kids.length) el.append(h('div',{class:'card'}, h('b',null,'Bienvenue 👋'), h('div',{class:'sub'},'Ajoutez votre enfant pour vous inscrire aux matchs.'),
+    h('button',{class:'btn mt',onclick:()=>openProfile()},'Ajouter mon enfant')));
   let ms = upcoming();
   if(S.filter==='mine'){ const ts=myTeams(); ms=ms.filter(m=>ts.has(m.team_id)); }
   else if(S.filter!=='all') ms=ms.filter(m=>m.team_id===S.filter);
@@ -165,7 +171,7 @@ function whatsappText(teamId){
     if(parts.length) lines.push('• '+fmtDate(m.match_date)+' '+hhmm(m.match_time)+' – '+teamName(m.team_id)+' vs '+m.opponent+'\n   '+parts.join(' / '));
   });
   if(!lines.length) return 'Tous les matchs à venir sont complets 🎉';
-  return '🏀 Bénévoles recherchés !\n\n'+lines.join('\n')+'\n\nMerci de vous inscrire sur : '+location.origin+location.pathname+' 🙏';
+  return '🏀 Bénévoles recherchés !\n\n'+lines.join('\n')+'\n\nMerci de vous inscrire sur : '+location.origin+location.pathname+' 🙏'+(S.code?'\nPremière inscription ? Code club : '+S.code:'');
 }
 const A = {};
 async function ensureTeam(name){
@@ -192,6 +198,7 @@ function parseFFBB(text, club){
   }
   return out;
 }
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
 function buildAdmin(){
   const root = h('div');
   const tn = h('input',{placeholder:'Ex. U11 Masculins'});
@@ -236,9 +243,16 @@ function buildAdmin(){
   root.append(h('details',null, h('summary',null,'5. Message de relance WhatsApp'), h('div',{class:'card'},
     h('label',null,'Équipe'), A.wSel, h('label',null,'Message'), wta,
     h('div',{class:'row mt'}, h('button',{class:'btn',onclick:()=>{A.wGen(); navigator.clipboard.writeText(wta.value).then(()=>wmsg.textContent='Copié ✓').catch(()=>{wta.select();wmsg.textContent='Sélectionné : faites copier.';});}},'Générer et copier'), wmsg))));
+  A.code = h('b');
+  root.append(h('details',null, h('summary',null,'6. Code club'), h('div',{class:'card'},
+    h('div',{class:'sub'},'Demandé à chaque parent à la création de son profil. Le changer n\'exclut pas les comptes déjà inscrits.'),
+    h('div',{class:'spread mt'}, A.code, confirmBtn('Changer le code', async()=>{
+      if(check(await sb.from('club_settings').update({join_code:newCode()}).eq('id',true))) load();
+    }, 'btn sec sm')))));
   A.root=root; return root;
 }
 function refreshAdmin(){
+  A.code.textContent = S.code || '';
   A.teamsList.replaceChildren(...sortTeams().map(t=>h('div',{class:'spread mt'}, t.name,
     confirmBtn('Supprimer',async()=>{ if(check(await sb.from('teams').delete().eq('id',t.id),'Impossible : des enfants ou des matchs utilisent cette équipe.')) load(); }))));
   const cur=A.teamSel.value; A.teamSel.replaceChildren(...sortTeams().map(t=>h('option',{value:t.id},t.name))); if(cur) A.teamSel.value=cur;
