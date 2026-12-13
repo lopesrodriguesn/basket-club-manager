@@ -2,6 +2,17 @@
 
 Appli web statique (HTML + JS) + base **Supabase** (Postgres, comptes, temps réel). Tout en offre gratuite, sans carte bancaire.
 
+📖 **[Guide de gestion complet](docs/GUIDE.md)** : test en local, mise en ligne, administration du club (équipes, matchs, import FFBB, relances), mise à jour d'une base existante.
+
+## Tester en local (Docker + Node.js)
+```bash
+npm install
+npm run local:start   # Supabase local + schema.sql + données de test
+npm run local:app     # http://localhost:3000  — comptes admin@test.local / sophie@test.local, mot de passe test1234, code club TESTCLUB
+npm run local:test    # vérification automatique des droits, du code club et du temps réel
+```
+Détails et dépannage : [guide, section 1](docs/GUIDE.md#1-tester-lappli-sur-votre-ordinateur).
+
 ## Mise en place (~15 min)
 1. **Supabase** (supabase.com) → New project (région Zurich/Frankfurt).
 2. *SQL Editor* → coller `schema.sql` → Run.
@@ -28,4 +39,8 @@ Un trigger SQL empêche de dépasser le nombre de places, même si deux parents 
 La clé `anon` est publique par conception (elle finit dans le navigateur) ; la protection vient des règles RLS. Ne jamais mettre la clé `service_role` dans `.env` ni chez l'hébergeur.
 
 ## Limites du gratuit
-Supabase Free : 500 Mo de base, projet mis en pause après 7 jours sans activité (réveil en un clic) – largement suffisant pour un club.
+Supabase Free : 500 Mo de base, projet mis en pause après une semaine sans activité (réveil en un clic) – largement suffisant pour un club.
+Le workflow `.github/workflows/supabase-keepalive.yml` évite la pause : ajoutez les secrets `SUPABASE_URL` et `SUPABASE_ANON_KEY` au dépôt ([guide, section 4](docs/GUIDE.md#4-éviter-la-mise-en-pause-de-supabase)).
+
+## Base installée avant le code club ?
+Coller `sql/migration-code-club.sql` dans le SQL Editor ([guide, section 5](docs/GUIDE.md#5-mettre-à-jour-une-base-déjà-installée-code-club)).

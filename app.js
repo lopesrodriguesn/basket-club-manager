@@ -295,6 +295,7 @@ function authScreen(){
 }
 async function boot(session){
   if(!session){ S.uid=null; authScreen(); return; }
+  if(S.uid!==session.user.id){ S.tab='matches'; S.filter=null; } // autre compte sur le même appareil : repartir de zéro
   S.uid=session.user.id; $('#profBtn').hidden=false; $('#outBtn').hidden=false;
   await load();
 }
