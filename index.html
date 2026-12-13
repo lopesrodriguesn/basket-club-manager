@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bénévoles du club</title>
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e4e0da;--acc:#e8590c;--acc-ink:#fff;--ok:#2b8a3e;--okbg:#e6f4ea;--warn:#c92a2a;--warnbg:#fdecec}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--ink:#f1f1f1;--mute:#a0a0a6;--line:#383838;--acc:#ff7a2f;--acc-ink:#111;--ok:#69db7c;--okbg:#1c3324;--warn:#ff8787;--warnbg:#3a1f1f}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:14px 16px;display:flex;align-items:center;gap:10px;justify-content:space-between;max-width:760px;margin:0 auto}
+h1{font-size:19px;margin:0}
+main{max-width:760px;margin:0 auto;padding:0 12px 60px}
+nav{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto}
+nav button,.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:99px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on,.chip.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:5px 12px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 2px;font-size:16px}
+.sub{color:var(--mute);font-size:14px}
+.role{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.role b{font-size:14px}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.pill{background:var(--okbg);color:var(--ok);padding:3px 10px;border-radius:99px;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+.pill button{all:unset;cursor:pointer;font-weight:700}
+.free{background:var(--warnbg);color:var(--warn)}
+button.btn{background:var(--acc);color:var(--acc-ink);border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.btn.danger{background:var(--warn);color:#fff}
+button.btn.sm{padding:5px 10px;font-size:14px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+textarea{width:100%;min-height:110px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row>div{flex:1;min-width:120px}.row input,.row select{width:100%}
+.banner{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:10px;margin-bottom:12px}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.modalbg{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px;z-index:9}
+.modal{background:var(--card);border-radius:16px;padding:18px;max-width:460px;width:100%;max-height:90vh;overflow:auto}
+.modal h2{margin:0 0 6px;font-size:18px}
+.mt{margin-top:12px}.spread{display:flex;justify-content:space-between;gap:8px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+details{margin-bottom:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
+#auth{max-width:380px;margin:40px auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏀 <span id="club">Bénévoles</span></h1>
+  <div><button class="btn sec sm" id="profBtn" hidden>Mon profil</button> <button class="btn sec sm" id="outBtn" hidden>Quitter</button></div>
+</header>
+<main>
+  <div id="banner"></div>
+  <nav id="tabs"></nav>
+  <div id="view"></div>
+</main>
+<div id="modalHost"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
